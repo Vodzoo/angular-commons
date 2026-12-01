@@ -5,6 +5,9 @@ export function markAllAsTouched(abstractControl: AbstractControl): void {
     Object.values(abstractControl.controls).forEach((control: AbstractControl) => {
       markAllAsTouched(control);
     })
+    if (abstractControl.untouched) {
+      abstractControl.markAsTouched({onlySelf: true});
+    }
   } else if (abstractControl instanceof FormControl && abstractControl.untouched) {
     abstractControl.markAsTouched({onlySelf: true});
     abstractControl.updateValueAndValidity({onlySelf: true});
