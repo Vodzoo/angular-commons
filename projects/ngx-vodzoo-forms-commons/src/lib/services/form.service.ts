@@ -229,13 +229,13 @@ export class FormService<T extends { [K in keyof T]: AbstractControl }, UserConf
 
   public mergeInitialValueWith(newValue: FormValue<T, UserTypes>, opts?: { mergeArrays?: boolean; skipMerging?: (target: any, source: any) => boolean }): FormValue<T, UserTypes> {
     const defaultValue: FormValue<T, UserTypes> = this.getFormGroup().getRawValue();
-    return mergeDeep(defaultValue, newValue, {...this.mergeConfig, ...opts});
+    return mergeDeep(defaultValue, newValue, {...this.mergeConfig, ...opts, immutable: true});
   }
 
 
   public mergeConfigWith(newConfig: FormControlsConfig<T, UserConfig, UserTypes>, opts?: { mergeArrays?: boolean; skipMerging?: (target: any, source: any) => boolean }, key?: string): FormControlsConfig<T, UserConfig, UserTypes> {
     const defaultConfig: FormControlsConfig<T, UserConfig, UserTypes> = key ? ((this.getFormFieldsConfig() as any)[key] ?? {}) : this.getFormFieldsConfig();
-    const mergedConfig: FormControlsConfig<T, UserConfig, UserTypes> = defaultConfig;
+    const mergedConfig: FormControlsConfig<T, UserConfig, UserTypes> = {...defaultConfig};
 
     Object.keys(newConfig).forEach(key => {
       const defaultValue: FormFieldConfigFn<T, UserConfig, UserTypes> | object | undefined = (defaultConfig as any)[key];
@@ -246,7 +246,7 @@ export class FormService<T extends { [K in keyof T]: AbstractControl }, UserConf
         const mergedFn: FormFieldConfigFn<T, UserConfig, UserTypes> = (control: FormGroup<T>, config: any, index?: number): any => {
           const defaultFieldConfig = defaultValue(control, config, index) ?? {};
           const newFieldConfig = newValue(control, config, index) ?? {};
-          return mergeDeep(defaultFieldConfig, newFieldConfig, {...this.mergeConfig, ...opts});
+          return mergeDeep(defaultFieldConfig, newFieldConfig, {...this.mergeConfig, ...opts, immutable: true});
         };
         (mergedConfig as any)[key] = mergedFn;
       } else {
@@ -287,7 +287,7 @@ export class FormService<T extends { [K in keyof T]: AbstractControl }, UserConf
    */
   public mergeLogicWith(newLogic: FormControlsLogic<T, UserConfig, UserTypes>): FormControlsLogic<T, UserConfig, UserTypes> {
     const defaultLogic: FormControlsLogic<T, UserConfig, UserTypes> = this.getFormFieldsLogic();
-    return mergeDeep(defaultLogic, newLogic);
+    return mergeDeep(defaultLogic, newLogic, {immutable: true});
   }
 
 
