@@ -233,9 +233,13 @@ export class FormService<T extends { [K in keyof T]: AbstractControl }, UserConf
   }
 
 
-  public mergeConfigWith(newConfig: FormControlsConfig<T, UserConfig, UserTypes>, opts?: { mergeArrays?: boolean; skipMerging?: (target: any, source: any) => boolean }, key?: string): FormControlsConfig<T, UserConfig, UserTypes> {
-    const defaultConfig: FormControlsConfig<T, UserConfig, UserTypes> = key ? ((this.getFormFieldsConfig() as any)[key] ?? {}) : this.getFormFieldsConfig();
-    const mergedConfig: FormControlsConfig<T, UserConfig, UserTypes> = {...defaultConfig};
+  public mergeConfigWith(newConfig: FormControlsConfig<T, UserConfig, UserTypes>, opts?: { mergeArrays?: boolean; skipMerging?: (target: any, source: any) => boolean }): FormControlsConfig<T, UserConfig, UserTypes> {
+    return this.mergeConfigNode(this.getFormFieldsConfig(), newConfig, opts);
+  }
+
+
+  private mergeConfigNode(defaultConfig: any, newConfig: any, opts?: { mergeArrays?: boolean; skipMerging?: (target: any, source: any) => boolean }): any {
+    const mergedConfig: any = {...defaultConfig};
 
     Object.keys(newConfig).forEach(key => {
       const defaultValue: FormFieldConfigFn<T, UserConfig, UserTypes> | object | undefined = (defaultConfig as any)[key];
@@ -250,7 +254,7 @@ export class FormService<T extends { [K in keyof T]: AbstractControl }, UserConf
         };
         (mergedConfig as any)[key] = mergedFn;
       } else {
-        (mergedConfig as any)[key] = this.mergeConfigWith(newValue as object, opts, key);
+        (mergedConfig as any)[key] = this.mergeConfigNode(defaultValue, newValue, opts);
       }
     })
     return mergedConfig;
