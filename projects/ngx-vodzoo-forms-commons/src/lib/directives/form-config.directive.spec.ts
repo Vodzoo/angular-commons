@@ -1,4 +1,4 @@
-import {Component, signal} from '@angular/core';
+import {Component, Signal, signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {FormControl, FormGroup} from '@angular/forms';
 import {By} from '@angular/platform-browser';
@@ -68,6 +68,49 @@ describe('FormConfigDirective', () => {
 
   it('should create an instance', () => {
     expect(directive).toBeTruthy();
+  });
+
+  it('initializes default fields without context and passes the attached signal to defaults and overrides', () => {
+    const first = vi.fn((_form, _defaults, _index, context?: Signal<unknown>) => ({label: context?.() ?? 'initial'}));
+    const nested = vi.fn();
+    type Controls = {first: FormControl<string>; nested: FormGroup<{derived: FormControl<string>}>};
+    const service = TestBed.inject(FormService<Controls, object, never>);
+    vi.spyOn(service, 'getFormFieldsConfig').mockReturnValue({first, nested: {derived: nested}});
+    const host = TestBed.createComponent(TestHostComponent);
+    const config = host.debugElement.query(By.directive(FormConfigDirective)).injector.get(FormConfigDirective);
+    expect(first).toHaveBeenCalledWith(form, {}, undefined, undefined);
+    expect(config.controlsConfigChangeValue).toEqual({first: {label: 'initial'}});
+
+    const context = signal('current');
+    const override = vi.fn(() => ({enabled: true}));
+    config.withComponentContext(context).formControlsConfig = {first: override};
+    host.detectChanges();
+    expect(first).toHaveBeenLastCalledWith(form, expect.any(Object), undefined, context);
+    expect(override).toHaveBeenLastCalledWith(form, {first: {label: 'current'}}, undefined, context);
+    expect(config.controlsConfigChangeValue).toEqual({first: {label: 'current', enabled: true}});
+    expect(nested).not.toHaveBeenCalled();
+
+    context.set('restored');
+    config.formControlsConfig = undefined;
+    expect(config.controlsConfigChangeValue).toEqual({first: {label: 'restored'}});
+  });
+
+  it('reads the current signal on form changes and accepts a replacement with a falsy value', async () => {
+    vi.useFakeTimers();
+    const context = signal(1);
+    const field = vi.fn((_form, _defaults, _index, current?: Signal<unknown>) => ({value: current?.()}));
+    directive.withComponentContext(context).formControlsConfig = {first: field};
+    expect(directive.controlsConfigChangeValue).toEqual({first: {value: 1}});
+
+    context.set(2);
+    form.controls.first.setValue('changed');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(directive.controlsConfigChangeValue).toEqual({first: {value: 2}});
+
+    const replacement = signal(false);
+    directive.withComponentContext(replacement).recalculateConfig();
+    expect(field).toHaveBeenLastCalledWith(form, {}, undefined, replacement);
+    expect(directive.controlsConfigChangeValue).toEqual({first: {value: false}});
   });
 
   it('pauses and resumes config change logic', () => {

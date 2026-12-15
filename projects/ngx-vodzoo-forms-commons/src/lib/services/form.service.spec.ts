@@ -1,3 +1,4 @@
+import {signal} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {FormArray, FormControl, FormGroup} from '@angular/forms';
 import {vi} from 'vitest';
@@ -55,6 +56,21 @@ describe('FormService', () => {
       expect(result).toEqual({voivodeship: {id: 1, value: 'new', extra: {a: 1, b: 2}}});
       expect(voivodeship).toEqual({id: 1, value: 'old', extra: {a: 1}});
       expect(newValue).toEqual({voivodeship: {value: 'new', extra: {b: 2}}});
+    });
+
+    it('forwards the same form, defaults, index and context to both nested field callbacks', () => {
+      const original = vi.fn(() => ({label: 'default'}));
+      const override = vi.fn(() => ({enabled: true}));
+      const address = new FormGroup({city: new FormControl('')});
+      const parent = TestBed.inject(FormService<{address: typeof address}, object, never>);
+      vi.spyOn(parent, 'getFormFieldsConfig').mockReturnValue({address: {city: original}});
+      const merged = parent.mergeConfigWith({address: {city: override}});
+      const defaults = {city: {label: 'current'}};
+      const context = signal({loading: true});
+
+      expect(merged.address?.city?.(address, defaults, 3, context)).toEqual({label: 'default', enabled: true});
+      expect(original).toHaveBeenCalledExactlyOnceWith(address, defaults, 3, context);
+      expect(override).toHaveBeenCalledExactlyOnceWith(address, defaults, 3, context);
     });
 
     it('mergeConfigWith does not mutate the default config', () => {

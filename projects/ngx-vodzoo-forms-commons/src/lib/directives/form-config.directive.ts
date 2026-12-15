@@ -66,7 +66,12 @@ export class FormConfigDirective<T extends { [K in keyof T]: AbstractControl }, 
     inject(RECALCULATE_CONFIG, {optional: true})?.forEach(rc => rc.registerRecalculate(this.recalculateConfig));
   }
 
-
+  /**
+   * Signals
+   */
+  private readonly _componentContext: WritableSignal<Signal<unknown> | undefined> = signal(undefined);
+  private readonly _reloadConfigSignals: WritableSignal<Signal<unknown> | undefined> = signal(undefined);
+  private readonly _reloadLogicSignals: WritableSignal<Signal<unknown> | undefined> = signal(undefined);
 
 
   /**
@@ -94,12 +99,6 @@ export class FormConfigDirective<T extends { [K in keyof T]: AbstractControl }, 
     this.formControlsConfig = this._formControlsConfig;
   }
 
-  /**
-   * Signals
-   */
-  private readonly _componentContext: WritableSignal<Signal<unknown> | undefined> = signal(undefined);
-  private readonly _reloadConfigSignals: WritableSignal<Signal<unknown> | undefined> = signal(undefined);
-  private readonly _reloadLogicSignals: WritableSignal<Signal<unknown> | undefined> = signal(undefined);
 
   /**
    * Effects
@@ -325,7 +324,9 @@ export class FormConfigDirective<T extends { [K in keyof T]: AbstractControl }, 
     const change: FormControlsConfigChange<T, UserConfig, UserTypes> = {};
     Object.keys(mergedConfig).forEach((key: string) => {
       if ((typeof (mergedConfig as any)[key]) === 'function') {
-        (change as any)[key] = ((mergedConfig as any)[key] as FormFieldConfigFn<T, any, any>)(this.formDirective.form$(), this._defaultFormFieldsConfigChange, this.formDirective.formIndex$());
+        (change as any)[key] = ((mergedConfig as any)[key] as FormFieldConfigFn<T, any, any>)(
+          this.formDirective.form$(), this._defaultFormFieldsConfigChange, this.formDirective.formIndex$(), this._componentContext()
+        );
       }
     })
     return change;
@@ -450,7 +451,7 @@ type RecursivePartialFormFieldConfig<T, UserConfig, UserTypes> = {
 
 type ValueFormFieldConfig<T, UserConfig, UserTypes> = T extends AllowedTypes<UserTypes> ? FormFieldConfigFn<any, UserConfig, UserTypes> : RecursivePartialFormFieldConfig<T, UserConfig, UserTypes>;
 type ValueFormFieldConfigArray<T, UserConfig, UserTypes> = T extends AllowedTypes<UserTypes> ? FormFieldConfigFn<any, UserConfig, UserTypes> : RecursivePartialFormFieldConfig<T, UserConfig, UserTypes>;
-export type FormFieldConfigFn<T extends { [K in keyof T]: AbstractControl<any, any>; }, UserConfig, UserTypes> = (control: FormGroup<T>, defaultConfig: FormControlsConfigChange<T, UserConfig, UserTypes>, index?: number) => UserConfig;
+export type FormFieldConfigFn<T extends { [K in keyof T]: AbstractControl<any, any>; }, UserConfig, UserTypes> = (control: FormGroup<T>, defaultConfig: FormControlsConfigChange<T, UserConfig, UserTypes>, index?: number, componentContext?: Signal<unknown>) => UserConfig;
 
 
 export type FormControlsConfigChange<T, UserConfig, UserTypes> = RecursivePartialFormFieldConfigChange<FormRawValue<T>, UserConfig, UserTypes>;

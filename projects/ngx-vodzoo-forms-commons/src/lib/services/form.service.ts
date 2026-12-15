@@ -247,9 +247,9 @@ export class FormService<T extends { [K in keyof T]: AbstractControl }, UserConf
       if (!defaultValue) {
         (mergedConfig as any)[key] = newValue;
       } else if (typeof defaultValue === 'function' && typeof newValue === 'function') {
-        const mergedFn: FormFieldConfigFn<T, UserConfig, UserTypes> = (control: FormGroup<T>, config: any, index?: number): any => {
-          const defaultFieldConfig = defaultValue(control, config, index) ?? {};
-          const newFieldConfig = newValue(control, config, index) ?? {};
+        const mergedFn: FormFieldConfigFn<T, UserConfig, UserTypes> = (...args): any => {
+          const defaultFieldConfig = defaultValue(...args) ?? {};
+          const newFieldConfig = newValue(...args) ?? {};
           return mergeDeep(defaultFieldConfig, newFieldConfig, {...this.mergeConfig, ...opts, immutable: true});
         };
         (mergedConfig as any)[key] = mergedFn;
