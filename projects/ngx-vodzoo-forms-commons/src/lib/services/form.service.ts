@@ -10,7 +10,7 @@ import {BehaviorSubject, Observable, Subject} from 'rxjs';
 import {markAsUiChange} from "../directives/form-field.directive";
 import {
   FormControlsConfig,
-  FormFieldConfigFn,
+  FormFieldConfigFunc,
   FormControlsLogic
 } from "../directives/form-config.directive";
 import {setConfig, setDefaultConfig} from "../formConfig";
@@ -242,12 +242,12 @@ export class FormService<T extends { [K in keyof T]: AbstractControl }, UserConf
     const mergedConfig: any = {...defaultConfig};
 
     Object.keys(newConfig).forEach(key => {
-      const defaultValue: FormFieldConfigFn<T, UserConfig, UserTypes> | object | undefined = (defaultConfig as any)[key];
-      const newValue: FormFieldConfigFn<T, UserConfig, UserTypes> | object | undefined = (newConfig as any)[key];
+      const defaultValue: FormFieldConfigFunc<T, UserConfig, UserTypes> | object | undefined = (defaultConfig as any)[key];
+      const newValue: FormFieldConfigFunc<T, UserConfig, UserTypes> | object | undefined = (newConfig as any)[key];
       if (!defaultValue) {
         (mergedConfig as any)[key] = newValue;
       } else if (typeof defaultValue === 'function' && typeof newValue === 'function') {
-        const mergedFn: FormFieldConfigFn<T, UserConfig, UserTypes> = (...args): any => {
+        const mergedFn: FormFieldConfigFunc<T, UserConfig, UserTypes> = (...args): any => {
           const defaultFieldConfig = defaultValue(...args) ?? {};
           const newFieldConfig = newValue(...args) ?? {};
           return mergeDeep(defaultFieldConfig, newFieldConfig, {...this.mergeConfig, ...opts, immutable: true});

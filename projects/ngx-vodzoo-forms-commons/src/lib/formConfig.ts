@@ -1,5 +1,5 @@
 import {AbstractControl, FormGroup} from "@angular/forms";
-import {FormControlsConfig, FormFieldConfigFn} from "./directives/form-config.directive";
+import {FormControlsConfig, FormFieldConfigFunc} from "./directives/form-config.directive";
 import {FormValue} from "./directives/form.directive";
 
 export function setConfig<T extends { [K in keyof T]: AbstractControl<any, any>; }, UserConfig, UserTypes>(formGroup: FormGroup<T>, config: FormControlsConfig<T, UserConfig, UserTypes>): void {
@@ -23,8 +23,8 @@ export function getConfigField<T extends { [K in keyof T]: AbstractControl<any, 
   const form: FormGroup = formGroup.get(splitKeys)?.parent as FormGroup;
   const defaultConfig: FormControlsConfig<T, UserConfig, UserTypes> = getDefaultConfig(form);
   const config: FormControlsConfig<T, UserConfig, UserTypes> = getConfig(form);
-  const defaultFieldConfigFn: FormFieldConfigFn<any, UserConfig, UserTypes> | undefined = (defaultConfig as any)[splitKeys[splitKeys.length - 1]];
-  const fieldConfigFn: FormFieldConfigFn<any, UserConfig, UserTypes> | undefined = (config as any)[splitKeys[splitKeys.length - 1]];
+  const defaultFieldConfigFn: FormFieldConfigFunc<any, UserConfig, UserTypes> | undefined = (defaultConfig as any)[splitKeys[splitKeys.length - 1]];
+  const fieldConfigFn: FormFieldConfigFunc<any, UserConfig, UserTypes> | undefined = (config as any)[splitKeys[splitKeys.length - 1]];
   return typeof fieldConfigFn === 'function' ? fieldConfigFn(form, defaultFieldConfigFn?.(form, {}) ?? {}) ?? {} as UserConfig : {} as UserConfig;
 }
 

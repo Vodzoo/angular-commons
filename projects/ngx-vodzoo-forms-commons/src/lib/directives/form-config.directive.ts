@@ -324,7 +324,7 @@ export class FormConfigDirective<T extends { [K in keyof T]: AbstractControl }, 
     const change: FormControlsConfigChange<T, UserConfig, UserTypes> = {};
     Object.keys(mergedConfig).forEach((key: string) => {
       if ((typeof (mergedConfig as any)[key]) === 'function') {
-        (change as any)[key] = ((mergedConfig as any)[key] as FormFieldConfigFn<T, any, any>)(
+        (change as any)[key] = ((mergedConfig as any)[key] as FormFieldConfigFunc<T, any, any>)(
           this.formDirective.form$(), this._defaultFormFieldsConfigChange, this.formDirective.formIndex$(), this._componentContext()
         );
       }
@@ -449,10 +449,41 @@ type RecursivePartialFormFieldConfig<T, UserConfig, UserTypes> = {
   T[P] extends Array<infer U> ? ValueFormFieldConfigArray<U, UserConfig, UserTypes> : ValueFormFieldConfig<T[P], UserConfig, UserTypes>;
 };
 
-type ValueFormFieldConfig<T, UserConfig, UserTypes> = T extends AllowedTypes<UserTypes> ? FormFieldConfigFn<any, UserConfig, UserTypes> : RecursivePartialFormFieldConfig<T, UserConfig, UserTypes>;
-type ValueFormFieldConfigArray<T, UserConfig, UserTypes> = T extends AllowedTypes<UserTypes> ? FormFieldConfigFn<any, UserConfig, UserTypes> : RecursivePartialFormFieldConfig<T, UserConfig, UserTypes>;
-export type FormFieldConfigFn<T extends { [K in keyof T]: AbstractControl<any, any>; }, UserConfig, UserTypes> = (control: FormGroup<T>, defaultConfig: FormControlsConfigChange<T, UserConfig, UserTypes>, index?: number, componentContext?: Signal<unknown>) => UserConfig;
+type ValueFormFieldConfig<T, UserConfig, UserTypes> = T extends AllowedTypes<UserTypes> ? FormFieldConfigFunc<any, UserConfig, UserTypes> : RecursivePartialFormFieldConfig<T, UserConfig, UserTypes>;
+type ValueFormFieldConfigArray<T, UserConfig, UserTypes> = T extends AllowedTypes<UserTypes> ? FormFieldConfigFunc<any, UserConfig, UserTypes> : RecursivePartialFormFieldConfig<T, UserConfig, UserTypes>;
+/**
+ * Positional config function as stored in config and returned by {@link formFieldConfig}. Not deprecated.
+ */
+export type FormFieldConfigFunc<T extends { [K in keyof T]: AbstractControl<any, any>; }, UserConfig, UserTypes> = (control: FormGroup<T>, defaultConfig: FormControlsConfigChange<T, UserConfig, UserTypes>, index?: number, componentContext?: Signal<unknown>) => UserConfig;
 
+/**
+ * @deprecated Writing positional-parameter functions by hand grows with every new argument. Wrap a function
+ * taking a single {@link FormFieldConfigFnArgs} object with {@link formFieldConfig} instead.
+ */
+export type FormFieldConfigFn<T extends { [K in keyof T]: AbstractControl<any, any>; }, UserConfig, UserTypes> = FormFieldConfigFunc<T, UserConfig, UserTypes>;
+
+export interface FormFieldConfigFnArgs<T extends { [K in keyof T]: AbstractControl<any, any>; }, UserConfig, UserTypes> {
+  form: FormGroup<T>;
+  defaultConfig: FormControlsConfigChange<T, UserConfig, UserTypes>;
+  index?: number;
+  componentContext?: Signal<unknown>;
+}
+export type FormFieldConfigArgsFn<T extends { [K in keyof T]: AbstractControl<any, any>; }, UserConfig, UserTypes> = (args: FormFieldConfigFnArgs<T, UserConfig, UserTypes>) => UserConfig;
+
+/**
+ * Adapts a config function taking a single args object to the positional FormFieldConfigFunc.
+ * New parameters only extend FormFieldConfigFnArgs, so callers never need to change their signature.
+ *
+ * Example:
+ * ```ts
+ * city: formFieldConfig(({form, defaultConfig, index, componentContext}) => ({label: 'City'}))
+ * ```
+ */
+export function formFieldConfig<T extends { [K in keyof T]: AbstractControl<any, any>; }, UserConfig, UserTypes>(
+  fn: FormFieldConfigArgsFn<T, UserConfig, UserTypes>
+): FormFieldConfigFunc<T, UserConfig, UserTypes> {
+  return (form, defaultConfig, index, componentContext) => fn({form, defaultConfig, index, componentContext});
+}
 
 export type FormControlsConfigChange<T, UserConfig, UserTypes> = RecursivePartialFormFieldConfigChange<FormRawValue<T>, UserConfig, UserTypes>;
 type RecursivePartialFormFieldConfigChange<T, UserConfig, UserTypes> = {

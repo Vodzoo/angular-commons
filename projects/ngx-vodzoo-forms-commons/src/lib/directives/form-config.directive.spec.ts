@@ -6,7 +6,8 @@ import {vi} from 'vitest';
 import {
   FormConfigDirective,
   FormControlsLogic,
-  FormFieldLogicFnSpec
+  FormFieldLogicFnSpec,
+  formFieldConfig
 } from './form-config.directive';
 import {FormDirective} from './form.directive';
 import {FormService} from '../services/form.service';
@@ -111,6 +112,14 @@ describe('FormConfigDirective', () => {
     directive.withComponentContext(replacement).recalculateConfig();
     expect(field).toHaveBeenLastCalledWith(form, {}, undefined, replacement);
     expect(directive.controlsConfigChangeValue).toEqual({first: {value: false}});
+  });
+
+  it('formFieldConfig maps positional arguments to a single args object', () => {
+    const fn = vi.fn(() => ({label: 'x'}));
+    const context = signal(1);
+    const defaults = {};
+    expect(formFieldConfig(fn)(form as any, defaults, 2, context)).toEqual({label: 'x'});
+    expect(fn).toHaveBeenCalledWith({form, defaultConfig: defaults, index: 2, componentContext: context});
   });
 
   it('pauses and resumes config change logic', () => {
