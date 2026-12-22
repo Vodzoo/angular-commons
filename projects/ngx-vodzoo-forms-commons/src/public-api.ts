@@ -10,6 +10,7 @@ export * from './lib/directives/form-config.directive';
 export * from './lib/directives/form-events.directive';
 export * from './lib/directives/form-field.directive';
 export * from './lib/disableWithContext';
+export * from './lib/isEqual';
 export { getConfig, getDefaultConfig, getConfigField, Paths } from './lib/formConfig';
 export { isFormGroupDisabled$ } from './lib/formDisabled';
 export { getFormModified$, getFormModified } from './lib/formModified';

@@ -59,12 +59,13 @@ import {FormEvent} from "./form-events.directive";
 import { markAllAsTouched } from "../markAllAsTouched";
 import { setRootFormInitialValue, setRootFormValueChanges } from "../formValues";
 import {setRootBeforeUserChange} from "../formModified";
+import {isEqual} from "../isEqual";
 
 
 export const DEFAULT_FORM_CONFIG: FormConfig = {
   saveDataWithService: true,
   clearFormWithInitialData: true,
-  dataChangedFn: (a, b) => JSON.stringify(a) !== JSON.stringify(b),
+  dataChangedFn: (a, b) => !isEqual(a, b),
   saveInStorage: undefined // let service decide
 } as const;
 

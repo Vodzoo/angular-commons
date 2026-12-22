@@ -13,12 +13,13 @@ import {
   untracked,
   WritableSignal,
 } from '@angular/core';
-import {AbstractControl, FormControlStatus, FormGroup} from "@angular/forms";
+import {AbstractControl, FormGroup} from "@angular/forms";
 import {FormDirective, FormRawValue} from "./form.directive";
 import {FormService} from "../services/form.service";
 import {BehaviorSubject, debounceTime, distinctUntilChanged, filter, Observable, startWith, tap} from "rxjs";
 import {takeUntilDestroyed} from "@angular/core/rxjs-interop";
 import {setConfig} from "../formConfig";
+import {isEqual} from "../isEqual";
 import {MERGE_CONFIG, MergeConfig, mergeDeep} from "../mergeDeep";
 
 
@@ -30,7 +31,7 @@ export interface RecalculateConfig {
 
 export const DEFAULT_FORM_CONFIGURATION_CONFIG: FormConfigurationConfig = {
   alwaysTrackConfigChange: true,
-  equalFn: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  equalFn: isEqual,
 } as const;
 
 export const FORM_CONFIGURATION_CONFIG: InjectionToken<FormConfigurationConfig> = new InjectionToken<FormConfigurationConfig>('FORM_CONFIGURATION_CONFIG', {
@@ -226,32 +227,9 @@ export class FormConfigDirective<T extends { [K in keyof T]: AbstractControl }, 
       return;
     }
 
-    let status: FormControlStatus = this.formDirective.form$().status;
-    let rootStatus: FormControlStatus = this.formDirective.form$().root.status;
-    let anyStatusChanged: boolean = false;
     this.formDirective.form$().root.valueChanges.pipe(
-      tap(() => {
-        const curStatus: FormControlStatus = this.formDirective.form$().status;
-        const curStatusRoot: FormControlStatus = this.formDirective.form$().root.status;
-        const statusChanged: boolean = curStatus !== status;
-        const statusChangedRoot: boolean = curStatusRoot !== rootStatus;
-        if (statusChanged || statusChangedRoot) {
-          status = curStatus;
-          rootStatus = curStatusRoot;
-          anyStatusChanged = true;
-        }
-      }),
       debounceTime(0),
-      distinctUntilChanged((prev, cur) => {
-        if (anyStatusChanged) {
-          anyStatusChanged = false;
-          return false;
-        }
-        if (prev === cur) {
-          return true;
-        }
-        return this.formConfigurationConfig.equalFn(prev, cur);
-      }),
+      distinctUntilChanged((prev, cur) => this.formConfigurationConfig.equalFn(prev, cur)),
       tap(() => {
         this.setConfig(this._formControlsConfig);
         this._defaultFormFieldsConfigChange = this.mapConfigToChange(this._defaultFormFieldsConfig);
@@ -546,12 +524,37 @@ type RecursivePartialFormControlsLogic<T, UserConfig, UserTypes> = {
 type ValueFormFieldLogic<T, UserConfig, UserTypes> = T extends AllowedTypes<UserTypes> ? FormFieldLogicFn<any, UserConfig, UserTypes> : RecursivePartialFormControlsLogic<T, UserConfig, UserTypes>;
 export type FormFieldLogicFn<T extends { [K in keyof T]: AbstractControl }, UserConfig, UserTypes> = (spec: FormFieldLogicFnSpec<T, UserConfig, UserTypes>) => void;
 export interface FormFieldLogicFnSpec<T extends { [K in keyof T]: AbstractControl }, UserConfig, UserTypes> {
+  /** Runs once when the form logic is initialized. */
   onInit?: (handler: FormFieldLogicHandler<T, UserConfig, UserTypes>) => any,
+  /** Runs when the form logic is destroyed. */
   onDestroy?: (handler: FormFieldLogicHandler<T, UserConfig, UserTypes>) => any,
+  /** Runs when the controls config (`formControlsConfig`) changes. */
   onConfigChange?: (handler: FormFieldLogicHandler<T, UserConfig, UserTypes>) => any,
+  /**
+   * Form-level hook: runs when the value of the whole (root) form changes, not only of the field it is registered on.
+   * Debounced (`debounceTime(0)`) and deduplicated by `equalFn` against the previous emitted form value, so it runs once
+   * per macrotask after all synchronous changes settled. It runs for every field logic in one pass, so a handler
+   * must be idempotent and should not assume which field changed. Use it for logic derived from the current state
+   * of the form (e.g. `switchDisable` based on values of several fields).
+   * Handler receives `{form, config, index, componentContext}`.
+   *
+   * Compare with {@link onFieldValueChange}.
+   */
   onValueChange?: (handler: FormFieldLogicHandler<T, UserConfig, UserTypes>) => any,
+  /**
+   * Field-level hook: runs only when the value of the control it is registered on (its key) changes.
+   * Debounced (`debounceTime(0)`) and skipped when `equalFn(previousValue, value)` says the value did not change.
+   * Handler additionally receives `{key, value, previousValue}`. Changes of other fields do not trigger it.
+   * Registered only after init and resolved on every event, so `fieldLogic` must only register hooks (no side effects).
+   *
+   * Differences from {@link onValueChange}: it is scoped to one field and knows the previous value. It is a separate
+   * subscription, so it fires in a different order than `onValueChange`; logic that disables/enables controls may
+   * therefore interleave differently with `switchDisable` calls made in other hooks.
+   */
   onFieldValueChange?: (handler: FormFieldValueChangeLogicHandler<T, UserConfig, UserTypes>) => any,
+  /** Runs when `formControlsLogic` is replaced after init, and when config changes before the logic was initialized. */
   onLogicRecalculate?: (handler: FormFieldLogicHandler<T, UserConfig, UserTypes>) => any,
+  /** Runs when the component context changes. */
   onComponentContextChange?: (handler: FormFieldLogicHandler<T, UserConfig, UserTypes>) => any,
 }
 export interface FormFieldLogicFnArgs<T extends { [K in keyof T]: AbstractControl }, UserConfig, UserTypes> {

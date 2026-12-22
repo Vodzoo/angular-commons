@@ -16,6 +16,7 @@ import {AbstractControl, FormControl} from "@angular/forms";
 import {getFormValueChanges$} from "../formValues";
 import {methodSignal} from "../signals/method-signal";
 import {getRootBeforeUserChange$, setFormModified} from "../formModified";
+import {isEqual} from "../isEqual";
 
 export interface FormModifiedConfig {
   equalFn: FormModifiedEqualFn;
@@ -50,7 +51,7 @@ export interface GetDiffParams {
 }
 
 export const DEFAULT_FORM_MODIFIED_CONFIG: FormModifiedConfig = {
-  equalFn: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  equalFn: (a, b) => isEqual(a, b),
 } as const;
 
 export const FORM_MODIFIED_CONFIG: InjectionToken<FormModifiedConfig> = new InjectionToken<FormModifiedConfig>('FORM_MODIFIED_CONFIG', {
