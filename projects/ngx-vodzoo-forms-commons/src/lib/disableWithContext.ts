@@ -35,7 +35,7 @@ export function enableControl(context: string, control: AbstractControl, opts?: 
     setContext(control, false, unknownContext);
   }
 
-  if (control.enabled || hasBlockingContext(control)) {
+  if (control.enabled || hasBlockingContextInTree(control)) {
     return;
   }
   if (opts?.emitEvent !== false && opts?.markAsUiChange) {
@@ -81,6 +81,22 @@ export function getDisablingContexts(control: AbstractControl): string[] {
 function hasBlockingContext(control: AbstractControl): boolean {
   const contexts: DisableContexts | undefined = getContexts(control);
   return contexts ? [...contexts.values()].some(Boolean) : false;
+}
+
+function hasBlockingContextInTree(control: AbstractControl): boolean {
+  if (hasBlockingContext(control)) {
+    return true;
+  }
+  for (let ancestor: AbstractControl | null = control.parent; ancestor; ancestor = ancestor.parent) {
+    // force-enable overrides the contexts of that ancestor and everything above it
+    if (isControlForceEnabled(ancestor)) {
+      return false;
+    }
+    if (hasBlockingContext(ancestor)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function getContexts(control: AbstractControl): DisableContexts | undefined {

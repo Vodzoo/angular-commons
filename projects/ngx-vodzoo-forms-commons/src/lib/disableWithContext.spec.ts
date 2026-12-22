@@ -193,6 +193,35 @@ describe('disabling contexts', () => {
     expect(getDisablingContexts(required)).toEqual(['fieldRule']);
   });
 
+  it('does not enable a field while any ancestor group has a blocking context', () => {
+    const field = new FormControl('value');
+    const inner = new FormGroup({field});
+    const outer = new FormGroup({inner});
+    enableControl('fieldRule', field);
+    disableControl('readOnly', outer);
+    expect(field.disabled).toBe(true);
+
+    enableControl('fieldRule', field);
+
+    expect(field.disabled).toBe(true);
+    expect(outer.disabled).toBe(true);
+
+    enableControl('readOnly', outer);
+    expect(field.enabled).toBe(true);
+  });
+
+  it('enables a field under a force-enabled group despite the group context', () => {
+    const field = new FormControl('value');
+    const group = new FormGroup({field});
+    disableControl('readOnly', group);
+    forceEnableControl(group);
+
+    disableControl('fieldRule', field);
+    enableControl('fieldRule', field);
+
+    expect(field.enabled).toBe(true);
+  });
+
   it.each([true, false])('requires force=%s to clear an external disable', force => {
     const control = new FormControl({value: 'value', disabled: true});
     disableControl('readOnly', control);
