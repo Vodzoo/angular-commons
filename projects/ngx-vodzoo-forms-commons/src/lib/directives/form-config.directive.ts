@@ -16,7 +16,7 @@ import {
 import {AbstractControl, FormControlStatus, FormGroup} from "@angular/forms";
 import {FormDirective, FormRawValue} from "./form.directive";
 import {FormService} from "../services/form.service";
-import {BehaviorSubject, debounceTime, distinctUntilChanged, Observable, startWith, tap} from "rxjs";
+import {BehaviorSubject, debounceTime, distinctUntilChanged, filter, Observable, startWith, tap} from "rxjs";
 import {takeUntilDestroyed} from "@angular/core/rxjs-interop";
 import {setConfig} from "../formConfig";
 import {MERGE_CONFIG, MergeConfig, mergeDeep} from "../mergeDeep";
@@ -340,7 +340,7 @@ export class FormConfigDirective<T extends { [K in keyof T]: AbstractControl }, 
       }
       switch (phase) {
         case 'init':
-          this.initLogic(fieldLogic, config)
+          this.initLogic(fieldLogic, config, key)
           break;
         case 'destroy':
           this.destroyLogic(fieldLogic, config)
@@ -363,10 +363,41 @@ export class FormConfigDirective<T extends { [K in keyof T]: AbstractControl }, 
     }
   }
 
-  private initLogic(fieldLogic: FormFieldLogicFn<T, UserConfig, UserTypes>, config: FormControlsConfigChange<T, UserConfig, UserTypes>): void {
+  private initLogic(fieldLogic: FormFieldLogicFn<T, UserConfig, UserTypes>, config: FormControlsConfigChange<T, UserConfig, UserTypes>, key: string): void {
     fieldLogic({
       onInit: (handler) => this.executeLogic(handler, config)
     });
+    this.watchFieldValue(key);
+  }
+
+  private watchFieldValue(key: string): void {
+    const field: AbstractControl | null = this.formDirective.form$().get(key);
+    if (!field) {
+      return;
+    }
+    let previousValue: unknown = field.value;
+    field.valueChanges.pipe(
+      debounceTime(0),
+      filter(() => !this.formConfigurationConfig.equalFn(previousValue, field.value)),
+      tap(() => {
+        const value: unknown = field.value;
+        const changedFrom: unknown = previousValue;
+        previousValue = value;
+        // logic is resolved on every event so a replaced logic is used; fieldLogic must only register hooks
+        const fieldLogic: FormFieldLogicFn<T, UserConfig, UserTypes> | undefined = (this._formFieldLogic.value as any)[key];
+        if (typeof fieldLogic !== 'function') {
+          return;
+        }
+        const args: FormFieldValueChangeLogicFnArgs<T, UserConfig, UserTypes> = {
+          ...this.buildArgs(this.computeMergedConfig()),
+          key: key as keyof T,
+          value,
+          previousValue: changedFrom,
+        };
+        fieldLogic({onFieldValueChange: (handler) => this.runHandler(handler, args)});
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe();
   }
 
   private destroyLogic(fieldLogic: FormFieldLogicFn<T, UserConfig, UserTypes>, config: FormControlsConfigChange<T, UserConfig, UserTypes>): void {
@@ -400,12 +431,26 @@ export class FormConfigDirective<T extends { [K in keyof T]: AbstractControl }, 
   }
 
   private executeLogic(handler: FormFieldLogicHandler<T, UserConfig, UserTypes>, config: FormControlsConfigChange<T, UserConfig, UserTypes>): void {
-    const args: FormFieldLogicFnArgs<T, UserConfig, UserTypes> = {
+    this.runHandler(handler, this.buildArgs(config));
+  }
+
+  private buildArgs(config: FormControlsConfigChange<T, UserConfig, UserTypes>): FormFieldLogicFnArgs<T, UserConfig, UserTypes> {
+    return {
       form: this.formDirective.form$(),
       config,
       index: this.formDirective.formIndex$(),
       componentContext: this._componentContext(),
     };
+  }
+
+  private computeMergedConfig(): FormControlsConfigChange<T, UserConfig, UserTypes> {
+    this._defaultFormFieldsConfigChange = this.mapConfigToChange(this._defaultFormFieldsConfig);
+    const targetChange: FormControlsConfigChange<T, UserConfig, UserTypes> = this.mapConfigToChange(this._defaultFormFieldsConfig);
+    const sourceChange: FormControlsConfigChange<T, UserConfig, UserTypes> = this.mapConfigToChange(this._formControlsConfig);
+    return mergeDeep(targetChange, sourceChange, this.mergeConfig);
+  }
+
+  private runHandler<A>(handler: ((args: A) => void) | { pauseWhen: (args: A) => boolean; execute: (args: A) => void }, args: A): void {
     if (typeof handler === 'function') {
       handler(args);
       return;
@@ -505,6 +550,7 @@ export interface FormFieldLogicFnSpec<T extends { [K in keyof T]: AbstractContro
   onDestroy?: (handler: FormFieldLogicHandler<T, UserConfig, UserTypes>) => any,
   onConfigChange?: (handler: FormFieldLogicHandler<T, UserConfig, UserTypes>) => any,
   onValueChange?: (handler: FormFieldLogicHandler<T, UserConfig, UserTypes>) => any,
+  onFieldValueChange?: (handler: FormFieldValueChangeLogicHandler<T, UserConfig, UserTypes>) => any,
   onLogicRecalculate?: (handler: FormFieldLogicHandler<T, UserConfig, UserTypes>) => any,
   onComponentContextChange?: (handler: FormFieldLogicHandler<T, UserConfig, UserTypes>) => any,
 }
@@ -521,4 +567,15 @@ export interface FormFieldLogicExecution<T extends { [K in keyof T]: AbstractCon
   execute: FormFieldLogicFnSpecArgsFn<T, UserConfig, UserTypes>;
 }
 export type FormFieldLogicHandler<T extends { [K in keyof T]: AbstractControl }, UserConfig, UserTypes> = FormFieldLogicFnSpecArgsFn<T, UserConfig, UserTypes> | FormFieldLogicExecution<T, UserConfig, UserTypes>;
+export interface FormFieldValueChangeLogicFnArgs<T extends { [K in keyof T]: AbstractControl }, UserConfig, UserTypes, V = any> extends FormFieldLogicFnArgs<T, UserConfig, UserTypes> {
+  key: keyof T;
+  value: V;
+  previousValue: V;
+}
+export type FormFieldValueChangeLogicFnSpecArgsFn<T extends { [K in keyof T]: AbstractControl }, UserConfig, UserTypes> = (args: FormFieldValueChangeLogicFnArgs<T, UserConfig, UserTypes>) => void;
+export interface FormFieldValueChangeLogicExecution<T extends { [K in keyof T]: AbstractControl }, UserConfig, UserTypes> {
+  pauseWhen: (args: FormFieldValueChangeLogicFnArgs<T, UserConfig, UserTypes>) => boolean;
+  execute: FormFieldValueChangeLogicFnSpecArgsFn<T, UserConfig, UserTypes>;
+}
+export type FormFieldValueChangeLogicHandler<T extends { [K in keyof T]: AbstractControl }, UserConfig, UserTypes> = FormFieldValueChangeLogicFnSpecArgsFn<T, UserConfig, UserTypes> | FormFieldValueChangeLogicExecution<T, UserConfig, UserTypes>;
 export type LogicPhase = 'init' | 'config' | 'value' | 'recalculate' | 'destroy' | 'componentContext';

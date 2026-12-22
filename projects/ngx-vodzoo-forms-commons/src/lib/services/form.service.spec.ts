@@ -235,6 +235,39 @@ describe('FormService', () => {
       expect(Object.keys(defaultLogic.address)).toEqual(['street']);
       expect(Object.keys(result.address)).toEqual(['street', 'city']);
     });
+    it('mergeLogicWith lets the parent override a field hook and keep base logic only when it calls it with the spec', () => {
+      const baseHook = vi.fn();
+      const parentHook = vi.fn();
+      const baseLogic: any = {
+        name: ({onFieldValueChange}: any) => onFieldValueChange?.(baseHook),
+        city: ({onFieldValueChange}: any) => onFieldValueChange?.(baseHook),
+        street: ({onInit, onFieldValueChange}: any) => {
+          onInit?.(baseHook);
+          onFieldValueChange?.(baseHook);
+        }
+      };
+      vi.spyOn(service, 'getFormFieldsLogic').mockReturnValue(baseLogic);
+
+      const result: any = service.mergeLogicWith({
+        name: ({onFieldValueChange}: any) => onFieldValueChange?.(parentHook),
+        city: (spec: any) => {
+          baseLogic.city(spec);
+          spec.onFieldValueChange?.(parentHook);
+        },
+        street: ({onInit}: any) => baseLogic.street({onInit})
+      } as any);
+
+      result.name({onFieldValueChange: (handler: () => void) => handler()});
+      expect(parentHook).toHaveBeenCalledTimes(1);
+      expect(baseHook).not.toHaveBeenCalled();
+
+      result.city({onFieldValueChange: (handler: () => void) => handler()});
+      expect(parentHook).toHaveBeenCalledTimes(2);
+      expect(baseHook).toHaveBeenCalledTimes(1);
+
+      result.street({onInit: (handler: () => void) => handler(), onFieldValueChange: (handler: () => void) => handler()});
+      expect(baseHook).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('removeFromArray', () => {

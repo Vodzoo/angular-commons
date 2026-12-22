@@ -278,6 +278,10 @@ export class FormService<T extends { [K in keyof T]: AbstractControl }, UserConf
    *           }); // logic is paused while form.controls.country.value === '12'
    *
    *           spec.onInit?.(onInitFn);
+   *
+   *           spec.onFieldValueChange?.(({key, value, previousValue}) => { // runs only when this field changes
+   *             console.log(key, previousValue, value);
+   *           }); // value change of other fields does not trigger this handler; supports pauseWhen like other hooks
    *         },
    *         voivodeship: ({ onInit, onDestroy, onValueChange, onConfigChange, onLogicRecalculate }) => {
    *           this.formAddressService.getFormFieldsLogic().voivodeship?.({onValueChange, onConfigChange, onLogicRecalculate}); // no onInit and onDestroy logic will be triggered from formAddressService
